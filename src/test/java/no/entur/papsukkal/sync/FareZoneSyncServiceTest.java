@@ -1,5 +1,6 @@
 package no.entur.papsukkal.sync;
 
+import no.entur.papsukkal.archive.ExportArchiver;
 import no.entur.papsukkal.entur.FareZoneApiClient;
 import no.entur.papsukkal.publish.TiamatPublisher;
 import no.entur.papsukkal.slack.SlackNotifier;
@@ -10,6 +11,7 @@ import no.entur.papsukkal.validation.DatasetValidator;
 import no.entur.papsukkal.validation.ValidationResult;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 
 import java.io.InputStream;
 import java.util.List;
@@ -17,6 +19,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -33,9 +36,10 @@ class FareZoneSyncServiceTest {
     private final TiamatPublisher publisher = mock(TiamatPublisher.class);
     private final SyncStateStore stateStore = mock(SyncStateStore.class);
     private final SlackNotifier slack = mock(SlackNotifier.class);
+    private final ExportArchiver archiver = mock(ExportArchiver.class);
 
     private final FareZoneSyncService service =
-            new FareZoneSyncService(enturClient, validator, publisher, stateStore, slack);
+            new FareZoneSyncService(enturClient, validator, publisher, stateStore, slack, archiver);
 
     private SyncOptions options(boolean force, boolean bypass) {
         return new SyncOptions(force, bypass, force ? SyncTrigger.FORCE : SyncTrigger.SCHEDULED);
@@ -60,7 +64,7 @@ class FareZoneSyncServiceTest {
         assertThat(outcome).isEqualTo(SyncOutcome.SKIPPED);
         verify(enturClient, never()).downloadExport();
         verify(stateStore, never()).write(any());
-        verifyNoInteractions(validator, publisher, slack);
+        verifyNoInteractions(validator, publisher, slack, archiver);
     }
 
     @Test
@@ -74,7 +78,9 @@ class FareZoneSyncServiceTest {
 
         assertThat(outcome).isEqualTo(SyncOutcome.PUBLISHED);
         verify(slack).started(any(SlackNotifier.Started.class));
-        verify(publisher).publish(any(byte[].class));
+        InOrder order = inOrder(archiver, publisher);
+        order.verify(archiver).archive(PATH, "<xml/>".getBytes());
+        order.verify(publisher).publish(any(byte[].class));
 
         ArgumentCaptor<SyncState> written = ArgumentCaptor.forClass(SyncState.class);
         verify(stateStore).write(written.capture());
@@ -133,6 +139,7 @@ class FareZoneSyncServiceTest {
         SyncOutcome outcome = service.run(options(false, false));
 
         assertThat(outcome).isEqualTo(SyncOutcome.FAILED);
+        verify(archiver, never()).archive(any(), any()); // a rejected export never replaces "latest"
         verify(slack).failure(any(SlackNotifier.Failure.class));
         verify(publisher, never()).publish(any());
         verify(stateStore, never()).write(any());

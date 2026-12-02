@@ -1,5 +1,6 @@
 package no.entur.papsukkal.sync;
 
+import no.entur.papsukkal.archive.ExportArchiver;
 import no.entur.papsukkal.entur.FareZoneApiClient;
 import no.entur.papsukkal.publish.TiamatPublisher;
 import no.entur.papsukkal.slack.SlackNotifier;
@@ -31,17 +32,20 @@ public class FareZoneSyncService {
     private final TiamatPublisher publisher;
     private final SyncStateStore stateStore;
     private final SlackNotifier slack;
+    private final ExportArchiver archiver;
 
     public FareZoneSyncService(FareZoneApiClient enturClient,
                                DatasetValidator validator,
                                TiamatPublisher publisher,
                                SyncStateStore stateStore,
-                               SlackNotifier slack) {
+                               SlackNotifier slack,
+                               ExportArchiver archiver) {
         this.enturClient = enturClient;
         this.validator = validator;
         this.publisher = publisher;
         this.stateStore = stateStore;
         this.slack = slack;
+        this.archiver = archiver;
     }
 
     public SyncOutcome run(SyncOptions options) {
@@ -99,6 +103,10 @@ public class FareZoneSyncService {
                 return fail(options.trigger(), currentPath, reason);
             }
         }
+
+        // Archive (zipped, as the "latest" object) only once the export has passed validation — or was
+        // explicitly bypassed — so a rejected export never replaces it. Best-effort: never blocks the publish.
+        archiver.archive(currentPath, body);
 
         slack.started(new SlackNotifier.Started(
                 options.trigger(),

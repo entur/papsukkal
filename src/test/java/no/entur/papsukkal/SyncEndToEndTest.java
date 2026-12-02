@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import no.entur.papsukkal.config.EnturProperties;
+import no.entur.papsukkal.archive.ExportArchiver;
 import no.entur.papsukkal.config.GcsProperties;
 import no.entur.papsukkal.config.TiamatProperties;
 import no.entur.papsukkal.config.TiamatProperties.OAuth;
@@ -110,7 +111,7 @@ class SyncEndToEndTest {
                 inMemoryBlobStore(), new GcsProperties("proj", "bucket", STATE_OBJECT));
 
         slack = new RecordingSlackNotifier();
-        return new FareZoneSyncService(enturClient, validator, publisher, stateStore, slack);
+        return new FareZoneSyncService(enturClient, validator, publisher, stateStore, slack, ExportArchiver.NO_OP);
     }
 
     @Test

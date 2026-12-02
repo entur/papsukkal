@@ -14,6 +14,9 @@ data:
     papsukkal.entur.url={{ .Values.config.enturFareZoneUrl }}
     papsukkal.gcs.project-id={{ .Values.config.gcsProjectId }}
     papsukkal.gcs.bucket={{ .Values.config.gcsStateBucket }}
+    papsukkal.archive.bucket={{ .Values.config.archiveBucket }}
+    papsukkal.archive.prefix={{ .Values.config.archivePrefix }}
+    papsukkal.archive.file-name={{ .Values.config.archiveFileName }}
     papsukkal.tiamat.url={{ .Values.config.tiamatImportUrl }}
     papsukkal.tiamat.import-type={{ .Values.config.tiamatImportType }}
     papsukkal.tiamat.oauth.audience={{ .Values.config.oauthAudience }}
