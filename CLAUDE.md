@@ -18,6 +18,7 @@ External dependencies and decisions that must be resolved before Papsukkal can r
 - [ ] **Confirm `importType`** with the Tiamat owners — `MERGE` or Tiamat's configured default (the env config leaves it blank = default). Prune-on-missing is governed by `externalVersioning`, *not* this param; this item is only about which mode Tiamat expects and confirming an unchanged re-import is idempotent. (See *Query parameters* / *Idempotency*.)
 - [ ] **Confirm in-cluster transport security to Tiamat** — the import endpoint is `http://…entur.internal:80` (matching kakka/kingu); verify the `papsukkal` namespace is mesh-encrypted (mTLS `STRICT`). If not, switch `config.tiamatImportUrl` to `https://`. (See *Transport security*.)
 - [ ] **Apply Terraform per environment** — the state bucket (`ror-papsukkal-{dev,tst,production}`, projects `ent-papsukkal-{dev,tst,prd}`) is defined in `terraform/` but must be `terraform apply`-ed per env. Bucket **access** for the `application` Workload Identity SA (`storage.objects.get` + `.create`) is granted by the infrastructure provisioner, **not** Terraform. (See *State Storage*.)
+- [ ] **Grant archive-bucket write** — the dev `application` Workload Identity SA needs `storage.objects.create` on `gs://marduk-dev` (cross-project) for the export archive. Without it the archive upload fails (logged as WARN) but the publish still runs. (See *Export Archive*.)
 
 ### Wired / resolved in this repo
 
@@ -71,6 +72,7 @@ ad-hoc Job (kubectl)     ─┘              │
 - **Change detector** — compares the GCS export path (redirect `Location` with query string stripped) from the current fetch to the last stored path; if identical, sync is skipped
 - **DatasetValidator** — sanity-checks the downloaded NeTEx XML before it is published: structural checks (parse-valid, every group `TariffZoneRef` resolves to a `FareZone` in the delivery) and count-drift checks (`FareZone` / `GroupOfTariffZones` counts vs the last-good baseline). On failure it aborts the publish, leaves state untouched, emits ❌, and exits non-zero. Bypassable via `BYPASS_VALIDATION` (see *Validation Gateway*)
 - **Publisher** — POSTs the full NeTEx XML dataset to Tiamat's synchronous import endpoint (`POST /services/stop_places/netex`, `Content-Type: application/xml`, OAuth2 bearer token); a `2xx` confirms the import completed. Retries transient failures with backoff, fails fast on `4xx` (see *Error Handling, Retry & Notifications*)
+- **ExportArchiver** — zips the NeTEx bytes and uploads them to a fixed GCS object (`Current_latest.zip`, overwritten) after validation passes (or is bypassed) and *before* publish — a rejected export never replaces it. Best-effort: a failure is logged, never fails the sync. Disabled when `papsukkal.archive.bucket` is blank (see *Export Archive*)
 - **SlackNotifier** — posts started / success / failure notifications to a Slack incoming webhook; delivery is best-effort and never fails the sync
 
 There is **no scheduler component and no web layer** — Kubernetes triggers the run, and the process is run-once.
@@ -223,6 +225,12 @@ Last sync state is stored as a small JSON file in a GCP Cloud Storage bucket. It
 - **Written only after a `2xx`** — so the stored counts are always "last known good", which is exactly the baseline the validation gateway compares against.
 
 First run (file does not exist) → treat as changed → trigger full sync; with no baseline, the validation gateway applies Tier 1 absolute floors only.
+
+---
+
+## Export Archive
+
+Once an export passes validation (or `BYPASS_VALIDATION` is set), and before it is published, it is zipped (single entry named after the export file, e.g. `all-farezones.xml`) and uploaded to `gs://<papsukkal.archive.bucket>/<papsukkal.archive.prefix>/<papsukkal.archive.file-name>` — in dev `gs://marduk-dev/farezones/Current_latest.zip`, overwritten on every publish (no history kept). Only enabled in dev (`config.archiveBucket: marduk-dev`); tst/prd leave it blank (off). The `marduk-dev` bucket is **public** — fine, since the export is already public Entur data. Best-effort: an upload failure (e.g. missing IAM) logs a WARN and the sync continues.
 
 ---
 

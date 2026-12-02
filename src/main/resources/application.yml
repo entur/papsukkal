@@ -26,6 +26,12 @@ papsukkal:
     # organisation-id:   # optional filter; omit for the full ("all") export
   gcs:
     object-name: sync-state/last-sync.json
+  archive:
+    # Zip each validated export to gs://<bucket>/<prefix>/<file-name> (overwritten) before publishing.
+    # Blank bucket disables archiving; set per environment.
+    bucket: ""
+    prefix: farezones
+    file-name: Current_latest.zip
   slack:
     # Incoming-webhook URL from the SLACK_URL secret. Blank disables notifications (best-effort).
     webhook-url: ${SLACK_URL:}

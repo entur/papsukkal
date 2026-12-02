@@ -35,6 +35,11 @@ config:
   enturClientName: entur-papsukkal
   gcsProjectId: ""
   gcsStateBucket: ""
+  # Optional zipped archive of each validated export (gs://<archiveBucket>/<archivePrefix>/<archiveFileName>,
+  # overwritten each publish). Blank bucket = off.
+  archiveBucket: ""
+  archivePrefix: farezones
+  archiveFileName: Current_latest.zip
   tiamatImportUrl: ""
   # Blank => Tiamat's configured default; or set MERGE.
   tiamatImportType: ""
