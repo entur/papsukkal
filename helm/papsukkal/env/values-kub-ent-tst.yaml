@@ -3,6 +3,8 @@ env: tst
 config:
   gcsProjectId: ent-papsukkal-tst
   gcsStateBucket: ror-papsukkal-tst
+  archiveBucket: marduk-test
+  archivePrefix: farezones
   tiamatImportUrl: http://tiamat.tst.entur.internal:80/services/stop_places/netex
   tiamatImportType: ""
   oauthTokenUri: https://internal.staging.entur.org/oauth/token
