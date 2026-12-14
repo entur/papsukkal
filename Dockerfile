@@ -3,8 +3,8 @@
 # The Spring Boot fat jar is built by Maven in CI (`mvn -B -ntp package`), which has access to
 # Entur's Maven repository for the `superpom` parent. This image just packages the pre-built jar —
 # it does not build, so no Maven credentials are needed at image-build time.
-# Major tag without digest: each build gets the newest 25 JRE. Dependabot opens a PR for a new major.
-FROM eclipse-temurin:25-jre
+# Distroless Java, pinned to its digest. Dependabot opens a PR when the digest changes.
+FROM gcr.io/distroless/java25-debian13:nonroot@sha256:1824306a43ade0e23658a606e8b6bd4422778a5e5d437cfc7c4035dce32396ca
 
 # JVM options (heap, file encoding, spring.config.additional-location) are set by the Helm chart
 # via JDK_JAVA_OPTIONS at deploy time.
@@ -12,8 +12,6 @@ FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY target/papsukkal.jar /app/papsukkal.jar
 
-# The eclipse-temurin (Ubuntu 24.04) base already ships a non-root uid/gid 1000 user, so we run as
-# it rather than creating another at 1000 (which collides — groupadd exits 4 on a duplicate GID).
-# Matches the Helm chart's runAsUser/runAsGroup/fsGroup = 1000.
+# The Helm chart sets runAsUser/runAsGroup/fsGroup = 1000.
 USER 1000:1000
 ENTRYPOINT ["java", "-jar", "/app/papsukkal.jar"]
